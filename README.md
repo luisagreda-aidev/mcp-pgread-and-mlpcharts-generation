@@ -189,10 +189,61 @@ Ejecuta una consulta SQL de solo lectura validada.
 }
 ```
 
+### `generate_plot_from_query(sql_query, plot_config_json)`
+Genera gráficos dinámicos a partir de consultas SQL con configuración JSON.
+
+**Ejemplo de uso:**
+```json
+{
+  "tool_name": "generate_plot_from_query",
+  "args": {
+    "sql_query": "SELECT categoria, COUNT(*) as cantidad FROM productos GROUP BY categoria",
+    "plot_config_json": "{\"plot_type\": \"bar\", \"x_column\": \"categoria\", \"y_column\": \"cantidad\", \"title\": \"Productos por Categoría\"}"
+  }
+}
+```
+
+## 📊 Tipos de Gráficos
+
+### Gráficos Básicos
+- **`line`** - Gráficos de líneas para series temporales
+- **`bar`** - Gráficos de barras para comparaciones
+- **`scatter`** - Gráficos de dispersión para correlaciones
+- **`hist`** - Histogramas para distribuciones
+- **`pie`** - Gráficos de pastel para proporciones
+- **`area`** - Gráficos de área para tendencias
+- **`box`** - Box plots para estadísticas
+- **`heatmap`** - Mapas de calor para matrices
+
+### Gráficos Avanzados
+- **`violin`** - Violin plots para distribuciones complejas
+- **`hexbin`** - Hexbin plots para grandes datasets
+- **`step`** - Step plots para datos escalonados
+- **`stem`** - Stem plots para datos discretos
+- **`errorbar`** - Gráficos con barras de error
+- **`stackedbar`** - Barras apiladas para composición
+- **`multiline`** - Múltiples líneas para series agrupadas
+- **`subplot`** - Subgráficos para análisis complejos
+
 ## 📊 Recursos MCP Disponibles
 
 ### `db_overview://tables`
-Proporciona una visión general de todas las tablas disponibles.
+Visión general de todas las tablas disponibles con estadísticas básicas.
+
+### `db_schema://table/{table_name}`
+Esquema detallado de una tabla específica con columnas, índices y restricciones.
+
+### `db_statistics://overview`
+Estadísticas generales de la base de datos y métricas de performance.
+
+### `plot_examples://configurations`
+Ejemplos completos de configuraciones para todos los tipos de gráficos.
+
+### `monitoring://metrics`
+Métricas de monitoreo en tiempo real del servidor y sistema.
+
+### `monitoring://alerts`
+Alertas activas del sistema con detalles de diagnóstico.
 
 ## 🔧 Configuración Avanzada
 
@@ -336,13 +387,19 @@ DROP TABLE productos;
 ALTER TABLE productos ADD COLUMN test VARCHAR(50);
 ```
 
-## 📚 Documentación Técnica
+## 📚 Documentación
 
-Para información detallada sobre la arquitectura y implementación, consultar:
+### Documentación Técnica Completa
+- **[Guía de Usuario](docs/USER_GUIDE.md)** - Guía completa para usuarios finales
+- **[Guía de Despliegue](docs/DEPLOYMENT_GUIDE.md)** - Instrucciones detalladas para todos los entornos
+- **[Arquitectura del Sistema](docs/ARCHITECTURE.md)** - Documentación técnica detallada
+- **[Referencia de API](docs/API_REFERENCE.md)** - Documentación completa de herramientas y recursos
+- **[Changelog](CHANGELOG.md)** - Historial de versiones y cambios
 
-- `MCP Python_ Lectura PostgreSQL Dinámica_.md` - Documentación técnica completa
-- `TASKS.md` - Plan de desarrollo y tareas
-- `Viabilidad y documentación de librería._.md` - Análisis de viabilidad
+### Documentación de Desarrollo
+- **[Plan de Desarrollo](TASKS.md)** - Plan completo de desarrollo por fases
+- **[Estado del Desarrollo](DEVELOPMENT_STATUS_UPDATED.md)** - Estado actual y progreso
+- **[Especificaciones Técnicas](MCP%20Python_%20Lectura%20PostgreSQL%20Dinámica_.md)** - Documentación técnica original
 
 ## 🤝 Contribución
 
