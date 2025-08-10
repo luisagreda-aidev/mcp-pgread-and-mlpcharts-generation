@@ -1,0 +1,26 @@
+# MCP Python SDK - Protocolo de Contexto del Modelo
+mcp[cli]>=1.0.0
+
+# PostgreSQL Driver - Asíncrono de alto rendimiento
+asyncpg>=0.29.0
+
+# Visualización de datos
+matplotlib>=3.8.0
+pandas>=2.0.0
+numpy>=1.24.0
+
+# Gestión de variables de entorno
+python-dotenv>=1.0.0
+
+# Parser y validador SQL para seguridad
+sqlglot>=20.0.0
+
+# Validación de datos
+pydantic>=2.0.0
+
+# Dependencias adicionales para desarrollo
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
+black>=23.0.0
+flake8>=6.0.0
+mypy>=1.0.0
