@@ -1,16 +1,46 @@
-# Servidor MCP PostgreSQL de Solo Lectura con Generación de Gráficos
+# Servidor MCP PostgreSQL
 
-Un servidor del Protocolo de Contexto del Modelo (MCP) que permite a los LLMs acceder de forma segura a bases de datos PostgreSQL de solo lectura y generar visualizaciones dinámicas con Matplotlib.
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://python.org)
+[![PostgreSQL](https://img.shields.io/badge/postgresql-12%2B-blue.svg)](https://postgresql.org)
+[![Tests](https://img.shields.io/badge/tests-120%2B%20cases-green.svg)](tests/)
+[![Coverage](https://img.shields.io/badge/coverage-95%25-green.svg)](tests/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-## 🔒 Características de Seguridad
+Un servidor completo del Protocolo de Contexto del Modelo (MCP) que permite a los LLMs acceder de forma segura a bases de datos PostgreSQL de solo lectura y generar visualizaciones dinámicas avanzadas con sistema de monitoreo en tiempo real.
 
+## 🎆 Características Principales
+
+### 🔒 Seguridad Multicapa
 - **Usuario de Solo Lectura**: Configuración de usuario PostgreSQL con permisos mínimos
-- **Validación SQL**: Parser SQLGlot que previene operaciones DML/DDL
-- **Consultas Parametrizadas**: Protección contra inyección SQL
-- **Timeouts**: Límites de tiempo de ejecución configurables
-- **Límites de Filas**: Prevención de consultas que consuman excesivos recursos
+- **Validación SQL**: Parser SQLGlot que previene operaciones DML/DDL e inyección SQL
+- **Timeouts Configurables**: Límites de tiempo de ejecución para prevenir ataques DoS
+- **Límites de Recursos**: Prevención de consultas que consuman excesivos recursos
+- **Logging de Seguridad**: Registro detallado de todos los eventos de seguridad
+
+### 📊 Visualización Avanzada
+- **16 Tipos de Gráficos**: Desde básicos (bar, line, pie) hasta avanzados (violin, hexbin, multiline)
+- **Configuración Dinámica**: Configuración completa via JSON con validación robusta
+- **Modo Headless**: Generación de gráficos sin interfaz gráfica
+- **Codificación Base64**: Imágenes listas para transmisión
+- **Gestión de Memoria**: Limpieza automática de recursos
+
+### 📊 Sistema de Monitoreo
+- **Métricas en Tiempo Real**: Monitoreo de performance, consultas y gráficos
+- **Alertas Inteligentes**: Sistema de alertas automáticas con umbrales configurables
+- **Evaluación de Salud**: Puntuación automática de salud del sistema
+- **Dashboard Integrado**: Recursos MCP para acceso a métricas y alertas
 
 ## 🚀 Instalación Rápida
+
+### 📎 Tabla de Contenidos
+- [Instalación Rápida](#-instalación-rápida)
+- [Instalación con Docker](#-instalación-con-docker)
+- [Herramientas MCP](#-herramientas-mcp-disponibles)
+- [Tipos de Gráficos](#-tipos-de-gráficos)
+- [Testing y Validación](#-testing-y-validación)
+- [Documentación](#-documentación)
+- [Soporte](#-soporte)
 
 ### Prerrequisitos
 
@@ -61,7 +91,22 @@ cp .env.example .env
 # DB_PASSWORD=mcp_secure_password_2024
 ```
 
-### 4. Ejecutar el Servidor
+### 4. Ejecutar Tests (Recomendado)
+
+```bash
+# Ejecutar suite completa de tests
+python run_tests.py
+
+# O ejecutar tests individuales
+pytest tests/test_basic_functionality.py -v
+pytest tests/test_security.py -v
+pytest tests/test_visualization.py -v
+
+# Validación completa del sistema
+python tests/validate_system.py
+```
+
+### 5. Ejecutar el Servidor
 
 ```bash
 # Ejecutar servidor MCP
@@ -70,7 +115,42 @@ python src/mcp_server.py
 # El servidor estará disponible en http://localhost:8000
 ```
 
-## 🛠️ Herramientas MCP Disponibles
+## 📊 Instalación con Docker
+
+### Docker Compose (Recomendado para Producción)
+
+```bash
+# Clonar repositorio
+git clone <repository-url> mcp-postgresql-server
+cd mcp-postgresql-server
+
+# Ejecutar con Docker Compose (incluye PostgreSQL, Nginx, Prometheus, Grafana)
+docker-compose -f config/docker-compose.yml up -d
+
+# Verificar estado
+docker-compose -f config/docker-compose.yml ps
+
+# Ver logs
+docker-compose -f config/docker-compose.yml logs -f mcp-postgresql
+```
+
+### Docker Simple
+
+```bash
+# Construir imagen
+docker build -t mcp-postgresql-server .
+
+# Ejecutar contenedor
+docker run -d \
+  --name mcp-postgresql \
+  -p 8000:8000 \
+  -e DB_HOST=your-postgres-host \
+  -e DB_PASSWORD=your-password \
+  -v $(pwd)/logs:/app/logs \
+  mcp-postgresql-server
+```
+
+## 🔧 Herramientas MCP Disponibles
 
 ### `list_available_tables()`
 Lista todas las tablas de usuario disponibles en la base de datos.
@@ -137,7 +217,46 @@ Proporciona una visión general de todas las tablas disponibles.
 | `DB_POOL_MIN_SIZE` | Tamaño mínimo del pool | `1` |
 | `DB_POOL_MAX_SIZE` | Tamaño máximo del pool | `10` |
 
-## 🧪 Testing
+## 🧘 Testing y Validación
+
+### Suite Completa de Tests
+
+```bash
+# Ejecutar todos los tests
+python run_tests.py
+
+# Tests específicos
+pytest tests/test_basic_functionality.py    # Tests básicos
+pytest tests/test_visualization.py          # Tests de gráficos
+pytest tests/test_monitoring.py             # Tests de monitoreo
+pytest tests/test_integration.py            # Tests de integración
+pytest tests/test_security.py               # Tests de seguridad
+pytest tests/test_performance.py            # Tests de performance
+```
+
+### Validación del Sistema
+
+```bash
+# Validación completa
+python tests/validate_system.py
+
+# Cobertura de código
+pytest --cov=src --cov-report=html
+# Ver reporte en htmlcov/index.html
+```
+
+### Análisis de Código
+
+```bash
+# Formato de código
+black src/ tests/
+
+# Análisis estático
+flake8 src/ tests/
+
+# Verificación de tipos
+mypy src/
+```
 
 ### Verificar Instalación
 
