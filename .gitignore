@@ -155,3 +155,10 @@ logs/
 .env
 config/production.env
 config/local.env
+
+# Ignorar documentos internos y carpeta de entorno de Qodo
+DEVELOPMENT_STATUS_UPDATED.md
+MCP Python_ Lectura PostgreSQL Dinámica_.md
+TASKS.md
+Viabilidad y documentación de librería._.md
+.qodo/

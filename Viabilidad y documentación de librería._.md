@@ -1,5 +1,14 @@
 
 
+<!--
+Autoría: Luis Agreda
+Licencia: GNU General Public License v2.0 (GPL-2.0)
+
+Este documento se distribuye bajo los términos de la GPL-2.0. Puede
+redistribuirlo y/o modificarlo bajo los términos de dicha licencia.
+Se proporciona “TAL CUAL”, sin garantía alguna. Véase la licencia para detalles.
+-->
+
 # **Análisis de Viabilidad y Documentación Integral de un Servidor MCP de PostgreSQL de Solo Lectura para Agentes de IA**
 
 ## **Resumen Ejecutivo**
