@@ -113,6 +113,7 @@ python tests/validate_system.py
 python src/mcp_server.py
 
 # El servidor estará disponible en http://localhost:8000
+# Endpoint de health opcional (si se habilita): http://localhost:8000/health
 ```
 
 ## 📊 Instalación con Docker

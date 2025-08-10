@@ -366,7 +366,11 @@ sudo systemctl enable mcp-postgresql.service
 sudo systemctl start mcp-postgresql.service
 
 # Verificar estado
-sudo systemctl status mcp-postgresql.service
+docker-compose -f config/docker-compose.yml ps
+
+# Nota: el endpoint /health está disponible si se exporta ENABLE_HEALTH_CHECK=true
+# por ejemplo:
+# export ENABLE_HEALTH_CHECK=true
 
 # Ver logs
 sudo journalctl -u mcp-postgresql.service -f

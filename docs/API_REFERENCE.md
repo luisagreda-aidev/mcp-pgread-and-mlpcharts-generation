@@ -140,9 +140,9 @@ Ejecuta una consulta SQL de solo lectura validada en la base de datos.
 ```json
 {
   "results": [{}],
-  "row_count": "integer",
-  "execution_time": "float",
-  "query": "string"
+  "row_count": 0,
+  "execution_time": 0.0,
+  "query": ""
 }
 ```
 
@@ -242,10 +242,10 @@ Genera gráficos dinámicos a partir de consultas SQL con configuración JSON.
 #### Respuesta
 ```json
 {
-  "image_base64": "string",
-  "plot_type": "string",
-  "data_points": "integer",
-  "generation_time": "float",
+  "image_base64": "",
+  "plot_type": "",
+  "data_points": 0,
+  "generation_time": 0.0,
   "config_used": {}
 }
 ```

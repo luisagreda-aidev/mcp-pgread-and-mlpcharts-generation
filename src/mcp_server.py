@@ -32,6 +32,9 @@ from logging_config import setup_logging, get_logger, log_security_event
 # Importar motor de visualización
 from visualization import plot_generator, create_plot_config_from_json
 
+# Importar sistema de caché
+from cache_manager import cache_manager, query_cache, schema_cache, plot_cache
+
 # Importar sistema de monitoreo
 from monitoring import metrics_collector, performance_monitor
 
@@ -97,16 +100,25 @@ class Database:
         """
         try:
             # Parsear la consulta SQL con SQLGlot
+            # Posibilidad de desactivar validación por variable de entorno (por defecto activa)
+            if os.getenv("ENABLE_SQL_VALIDATION", "true").lower() != "true":
+                return
+
             parsed_query = parse_one(query_string, dialect="postgresql")
             
             if parsed_query is None:
                 raise ValueError("La consulta no pudo ser parseada correctamente.")
 
+            # Solo permitir SELECT o WITH (CTE) como raíz
+            if not isinstance(parsed_query, (exp.Select, exp.With)):
+                raise ValueError("Solo se permiten consultas SELECT/CTE de solo lectura.")
+
             # Buscar operaciones DML y DDL prohibidas
             prohibited_operations = [
                 exp.Insert, exp.Update, exp.Delete,  # DML
                 exp.Create, exp.Drop, exp.Alter,     # DDL
-                exp.Truncate, exp.Merge              # Otras operaciones de modificación
+                exp.Truncate, exp.Merge,             # Otras operaciones de modificación
+                exp.Command,                         # Comandos administrativos (SET, SHOW, etc.)
             ]
             
             for operation_type in prohibited_operations:
@@ -529,9 +541,13 @@ async def lifespan(app: FastMCP) -> AsyncIterator[Context]:
         
         # Iniciar monitoreo de performance
         await performance_monitor.start_monitoring()
+
+        # Iniciar sistema de caché
+        await cache_manager.start()
         
         logger.info("✅ Pool de base de datos creado exitosamente")
         logger.info("✅ Sistema de monitoreo iniciado")
+        logger.info("✅ Sistema de caché iniciado")
         logger.info(f"✅ Servidor MCP '{app.name}' iniciado")
         
         yield
@@ -547,6 +563,13 @@ async def lifespan(app: FastMCP) -> AsyncIterator[Context]:
             logger.info("❌ Sistema de monitoreo detenido")
         except Exception as e:
             logger.error(f"Error deteniendo monitoreo: {e}")
+
+        try:
+            # Detener caché
+            await cache_manager.stop()
+            logger.info("❌ Sistema de caché detenido")
+        except Exception as e:
+            logger.error(f"Error deteniendo caché: {e}")
         
         if hasattr(app.context, 'db') and app.context.db.pool:
             await app.context.db.pool.close()
@@ -571,7 +594,15 @@ async def list_available_tables() -> List[str]:
     Returns:
         Lista de nombres de tablas disponibles
     """
-    return await mcp.context.db.fetch_all_tables()
+    # Intentar obtener desde caché
+    cached = await cache_manager.get("tables:list")
+    if cached is not None:
+        return cached
+
+    tables = await mcp.context.db.fetch_all_tables()
+    # Cachear lista de tablas (TTL 10 min)
+    await cache_manager.set("tables:list", tables, ttl_seconds=600, tags=["schema", "tables"])
+    return tables
 
 
 @mcp.tool()
@@ -591,11 +622,18 @@ async def get_table_columns(table_name: str) -> List[Dict[str, Any]]:
     if not table_name or not isinstance(table_name, str):
         raise ValueError("El nombre de la tabla debe ser una cadena no vacía")
     
-    return await mcp.context.db.fetch_table_schema(table_name)
+    # Intentar obtener desde caché de esquema
+    cached = await schema_cache.get_table_schema(table_name)
+    if cached is not None:
+        return cached
+
+    schema = await mcp.context.db.fetch_table_schema(table_name)
+    await schema_cache.cache_table_schema(table_name, schema)
+    return schema
 
 
 @mcp.tool()
-async def query_database(sql_query: str) -> List[Dict[str, Any]]:
+async def query_database(sql_query: str) -> Dict[str, Any]:
     """
     Ejecuta una consulta SQL de solo lectura en la base de datos PostgreSQL.
     
@@ -611,13 +649,35 @@ async def query_database(sql_query: str) -> List[Dict[str, Any]]:
     if not sql_query or not isinstance(sql_query, str):
         raise ValueError("La consulta SQL debe ser una cadena no vacía")
     
-    return await mcp.context.db.execute_read_query(sql_query)
+    start = time.time()
+
+    # Intentar obtener del caché de consultas
+    cached = await query_cache.get_query_result(sql_query)
+    if cached is not None:
+        execution_time = time.time() - start
+        return {
+            "results": cached,
+            "row_count": len(cached),
+            "execution_time": execution_time,
+            "query": sql_query
+        }
+
+    results = await mcp.context.db.execute_read_query(sql_query)
+    # Cachear resultado (TTL 5 min)
+    await query_cache.cache_query_result(sql_query, results, ttl_seconds=300)
+    execution_time = time.time() - start
+    return {
+        "results": results,
+        "row_count": len(results),
+        "execution_time": execution_time,
+        "query": sql_query
+    }
 
 
 # === RECURSOS MCP ===
 
 @mcp.tool()
-async def generate_plot_from_query(sql_query: str, plot_config_json: str) -> str:
+async def generate_plot_from_query(sql_query: str, plot_config_json: str) -> Dict[str, Any]:
     """
     Genera un gráfico a partir de una consulta SQL y configuración de visualización.
     
@@ -656,6 +716,23 @@ async def generate_plot_from_query(sql_query: str, plot_config_json: str) -> str
     data_points = 0
     
     try:
+        # Intentar devolver gráfico desde caché
+        try:
+            plot_config_dict = json.loads(plot_config_json)
+        except json.JSONDecodeError:
+            raise ValueError("JSON de configuración inválido")
+
+        cached_plot = await plot_cache.get_plot(sql_query, plot_config_dict)
+        if cached_plot is not None:
+            generation_time = time.time() - start_time
+            return {
+                "image_base64": cached_plot,
+                "plot_type": plot_config_dict.get("plot_type", "unknown"),
+                "data_points": None,
+                "generation_time": generation_time,
+                "config_used": plot_config_dict
+            }
+
         # 1. Ejecutar consulta SQL de forma segura
         logger.info(f"Ejecutando consulta para gráfico: {sql_query[:100]}...")
         data = await mcp.context.db.execute_read_query(sql_query)
@@ -673,6 +750,9 @@ async def generate_plot_from_query(sql_query: str, plot_config_json: str) -> str
         # 3. Generar gráfico
         logger.info(f"Generando gráfico tipo '{plot_config.plot_type}' con {len(data)} filas de datos")
         image_base64 = plot_generator.generate_plot_from_data(data, plot_config)
+
+        # Cachear gráfico (TTL 15 min por defecto del PlotCache)
+        await plot_cache.cache_plot(sql_query, plot_config_dict, image_base64)
         
         plot_success = True
         
@@ -683,7 +763,14 @@ async def generate_plot_from_query(sql_query: str, plot_config_json: str) -> str
         )
         
         logger.info("Gráfico generado exitosamente")
-        return image_base64
+        generation_time = time.time() - start_time
+        return {
+            "image_base64": image_base64,
+            "plot_type": plot_config.plot_type,
+            "data_points": data_points,
+            "generation_time": generation_time,
+            "config_used": plot_config_dict
+        }
         
     except ValueError as e:
         # Errores de validación o datos
@@ -988,7 +1075,7 @@ async def get_plot_examples() -> str:
                 "group_column": "serie",
                 "title": "Series Temporales Múltiples",
                 "marker": "o",
-                "grid": true
+                "grid": True
             }
         },
         "stacked_bar": {
@@ -1242,6 +1329,34 @@ if __name__ == "__main__":
     logger.info(f"- Límite de filas: {os.getenv('MAX_ROWS_LIMIT', '10000')}")
     
     try:
+        # Si HEALTH endpoint está habilitado, iniciar un servidor HTTP simple en paralelo
+        enable_health = os.getenv("ENABLE_HEALTH_CHECK", "false").lower() == "true"
+        if enable_health:
+            import threading
+            from http.server import BaseHTTPRequestHandler, HTTPServer
+
+            class HealthHandler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    if self.path == "/health":
+                        self.send_response(200)
+                        self.send_header('Content-Type', 'application/json')
+                        self.end_headers()
+                        self.wfile.write(b'{"status":"ok"}')
+                    else:
+                        self.send_response(404)
+                        self.end_headers()
+
+            def run_health_server():
+                try:
+                    health_port = int(os.getenv("MCP_HEALTH_PORT", str(port + 1)))
+                    httpd = HTTPServer(("0.0.0.0", health_port), HealthHandler)
+                    httpd.serve_forever()
+                except Exception as he:
+                    logger.error(f"Error en health server: {he}")
+
+            threading.Thread(target=run_health_server, daemon=True).start()
+            logger.info("Endpoint /health habilitado en puerto alterno")
+
         mcp.run(transport="http", port=port)
     except KeyboardInterrupt:
         logger.info("Servidor detenido por el usuario")
